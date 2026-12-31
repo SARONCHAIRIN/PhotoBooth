@@ -419,14 +419,40 @@ export async function renderStripToDataUrl(options: ExportStripOptions): Promise
   return canvas.toDataURL('image/png');
 }
 
-export async function downloadStripPng(options: ExportStripOptions): Promise<void> {
+function dataUrlToPngFile(dataUrl: string, fileName: string): File {
+  const [header, base64 = ''] = dataUrl.split(',');
+  const mimeMatch = header.match(/data:(.*?);base64/);
+  const mimeType = mimeMatch?.[1] || 'image/png';
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new File([bytes], fileName, { type: mimeType });
+}
+
+export async function createStripFile(options: ExportStripOptions): Promise<File> {
   const dataUrl = await renderStripToDataUrl(options);
-  const link = document.createElement('a');
   const safeName = options.member.slug;
   const dateToken = new Date().toISOString().slice(0, 10);
-  link.href = dataUrl;
-  link.download = `bias-frame-${safeName}-${dateToken}.png`;
+  const fileName = `bias-frame-${safeName}-${dateToken}.png`;
+  return dataUrlToPngFile(dataUrl, fileName);
+}
+
+export function downloadStripFile(file: File): void {
+  const objectUrl = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = file.name;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+  window.setTimeout(() => {
+    URL.revokeObjectURL(objectUrl);
+  }, 1500);
+}
+
+export async function downloadStripPng(options: ExportStripOptions): Promise<void> {
+  const file = await createStripFile(options);
+  downloadStripFile(file);
 }

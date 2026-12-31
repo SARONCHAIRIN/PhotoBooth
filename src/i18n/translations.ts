@@ -21,8 +21,10 @@ export interface Translations {
     view: string;
     continueToSave: string;
     downloadPng: string;
+    saveToPhotos: string;
     preparingPng: string;
     downloadedPng: string;
+    close: string;
     style: string;
     home: string;
     changeBias: string;
@@ -91,6 +93,7 @@ export interface Translations {
     title: string;
     subtitle: string;
     exportError: string;
+    pressAndHoldHint: string;
     metaLine: string;
   };
   strip: {
@@ -126,8 +129,10 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       view: 'View',
       continueToSave: 'Continue to save',
       downloadPng: 'Download PNG',
+      saveToPhotos: 'Save to Photos',
       preparingPng: 'Preparing PNG…',
       downloadedPng: 'Downloaded PNG',
+      close: 'Close',
       style: 'Style',
       home: 'Home',
       changeBias: 'Pick a different bias',
@@ -231,6 +236,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       subtitle:
         'Export a high-resolution PNG directly from your browser. Nothing is uploaded.',
       exportError: 'Could not export the strip image. Please try again.',
+      pressAndHoldHint: 'Press and hold the image to save it',
       metaLine: '1200px wide PNG · Separate bordered cells',
     },
     strip: {
@@ -295,8 +301,10 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       view: 'មើលលទ្ធផល',
       continueToSave: 'បន្តទៅរក្សាទុក',
       downloadPng: 'ទាញយក PNG',
+      saveToPhotos: 'រក្សាទុកក្នុងវិចិត្រសាល',
       preparingPng: 'កំពុងរៀបចំ PNG…',
       downloadedPng: 'បានទាញយក PNG',
+      close: 'បិទ',
       style: 'រចនាប័ទ្ម',
       home: 'ទំព័រដើម',
       changeBias: 'ជ្រើសរើសសមាជិកផ្សេង',
@@ -397,6 +405,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       title: 'រក្សាទុកសន្លឹករូបរបស់អ្នក',
       subtitle: 'ទាញយករូប PNG កម្រិតច្បាស់ខ្ពស់ផ្ទាល់ពីកម្មវិធីរុករក។ មិនមានការផ្ទុកឡើងឡើយ។',
       exportError: 'មិនអាចទាញយករូបបានទេ។ សូមព្យាយាមម្តងទៀត។',
+      pressAndHoldHint: 'ចុចសង្កត់លើរូបភាពដើម្បីរក្សាទុក',
       metaLine: 'PNG ទទឹង 1200px · ស៊ុមបំបែកដាច់ពីគ្នា',
     },
     strip: {

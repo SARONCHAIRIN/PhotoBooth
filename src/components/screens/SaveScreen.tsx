@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import { ArrowLeft, Check, Download, Home, RotateCcw } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowLeft, Check, Download, Home, RotateCcw, Share2, X } from 'lucide-react';
 import type { Translations } from '../../i18n/translations';
 import type { Member, StripBackground } from '../../types';
-import { downloadStripPng } from '../../utils/exportStrip';
+import { createStripFile, downloadStripFile } from '../../utils/exportStrip';
 import { PhotoStrip } from '../PhotoStrip';
 
 interface SaveScreenProps {
@@ -28,33 +28,99 @@ export function SaveScreen({
   onRetake,
   onHome,
 }: SaveScreenProps) {
-  const [exporting, setExporting] = useState(false);
+  const [stripFile, setStripFile] = useState<File | null>(null);
+  const [preparing, setPreparing] = useState(true);
   const [downloaded, setDownloaded] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   const poseLabels = t.poses[member.slug]?.map((p) => p.label);
   const bgName = t.background.names[background.id] ?? background.name;
+  const withLabel = t.strip.captionWith;
 
-  const handleDownload = async () => {
-    setExporting(true);
-    setExportError(null);
+  // Pre-generate the PNG File so mobile Web Share can fire synchronously inside the tap gesture
+  useEffect(() => {
+    let cancelled = false;
+    setPreparing(true);
+    setStripFile(null);
     setDownloaded(false);
+    setExportError(null);
 
-    try {
-      await downloadStripPng({
-        member,
-        userShots,
-        background,
-        showCaption,
-        dateLabel,
-        withLabel: t.strip.captionWith,
+    createStripFile({
+      member,
+      userShots,
+      background,
+      showCaption,
+      dateLabel,
+      withLabel,
+    })
+      .then((file) => {
+        if (!cancelled) {
+          setStripFile(file);
+          setPreparing(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setExportError(t.save.exportError);
+          setPreparing(false);
+        }
       });
-      setDownloaded(true);
-    } catch {
-      setExportError(t.save.exportError);
-    } finally {
-      setExporting(false);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [member, userShots, background, showCaption, dateLabel, withLabel, t.save.exportError]);
+
+  // Revoke full-screen fallback image URL when closed or replaced
+  useEffect(() => {
+    if (!previewUrl) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setPreviewUrl(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  const openFullScreenFallback = (file: File) => {
+    setPreviewUrl(URL.createObjectURL(file));
+  };
+
+  const handleDownload = () => {
+    if (!stripFile) return;
+    setExportError(null);
+    downloadStripFile(stripFile);
+    setDownloaded(true);
+  };
+
+  const handleSaveToPhotos = async () => {
+    if (!stripFile) return;
+    setExportError(null);
+
+    const canShareFiles =
+      typeof navigator !== 'undefined' &&
+      typeof navigator.canShare === 'function' &&
+      typeof navigator.share === 'function' &&
+      navigator.canShare({ files: [stripFile] });
+
+    if (canShareFiles) {
+      try {
+        await navigator.share({ files: [stripFile] });
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
+        openFullScreenFallback(stripFile);
+      }
+      return;
     }
+
+    openFullScreenFallback(stripFile);
   };
 
   return (
@@ -75,7 +141,7 @@ export function SaveScreen({
           background={background}
           showCaption={showCaption}
           dateLabel={dateLabel}
-          withLabel={t.strip.captionWith}
+          withLabel={withLabel}
           yourShotLabel={t.strip.yourShotAlt}
           localizedPoseLabels={poseLabels}
         />
@@ -84,21 +150,29 @@ export function SaveScreen({
       <div className="mt-8 w-full max-w-[460px] flex flex-col gap-3 p-5 rounded-md bg-white/45 dark:bg-white/[0.04] border border-[#0f1416]/10 dark:border-white/10 backdrop-blur-sm">
         <button
           type="button"
-          disabled={exporting}
-          onClick={() => void handleDownload()}
-          className="focus-ring w-full inline-flex items-center justify-center gap-2.5 px-7 py-4 min-h-[52px] bg-[#0f6b66] dark:bg-[#1a8a84] hover:bg-[#0c5652] dark:hover:bg-[#14746f] disabled:opacity-60 text-white font-display text-sm font-semibold rounded-md shadow-lg transition-colors whitespace-nowrap cursor-pointer"
+          disabled={preparing || !stripFile}
+          onClick={() => void handleSaveToPhotos()}
+          className="focus-ring w-full inline-flex items-center justify-center gap-2.5 px-7 py-4 min-h-[52px] bg-[#0f6b66] dark:bg-[#1a8a84] hover:bg-[#0c5652] dark:hover:bg-[#14746f] disabled:opacity-60 disabled:cursor-not-allowed text-white font-display text-sm font-semibold rounded-md shadow-lg transition-colors whitespace-nowrap cursor-pointer"
+        >
+          <Share2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>{preparing ? t.actions.preparingPng : t.actions.saveToPhotos}</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={preparing || !stripFile}
+          onClick={handleDownload}
+          className="focus-ring w-full inline-flex items-center justify-center gap-2.5 px-7 py-3.5 min-h-[48px] bg-[#0f1416] dark:bg-white/10 hover:bg-[#1e2a2e] dark:hover:bg-white/18 disabled:opacity-60 disabled:cursor-not-allowed text-[#f2f6f6] font-display text-xs sm:text-sm font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer"
         >
           {downloaded ? (
             <>
-              <Check className="w-4 h-4" aria-hidden="true" />
+              <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{t.actions.downloadedPng}</span>
             </>
           ) : (
             <>
-              <Download className="w-4 h-4" aria-hidden="true" />
-              <span>
-                {exporting ? t.actions.preparingPng : t.actions.downloadPng}
-              </span>
+              <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{preparing ? t.actions.preparingPng : t.actions.downloadPng}</span>
             </>
           )}
         </button>
@@ -145,6 +219,40 @@ export function SaveScreen({
           {t.save.metaLine} · {bgName}
         </p>
       </div>
+
+      {/* Full-screen press-and-hold image fallback for mobile browsers without file sharing */}
+      {previewUrl && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={t.save.pressAndHoldHint}
+          className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-[#090d0e]/95 px-4 py-6"
+        >
+          <div className="w-full max-w-[520px] flex items-center justify-between gap-4">
+            <p className="text-sm font-medium text-[#eef4f4]">
+              {t.save.pressAndHoldHint}
+            </p>
+            <button
+              type="button"
+              onClick={() => setPreviewUrl(null)}
+              aria-label={t.actions.close}
+              className="focus-ring inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-md bg-white/12 hover:bg-white/22 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+              <span>{t.actions.close}</span>
+            </button>
+          </div>
+
+          <div className="flex-1 w-full flex items-center justify-center overflow-auto py-4">
+            <img
+              src={previewUrl}
+              alt={`${t.brand} — ${member.name}`}
+              className="max-h-[80vh] w-auto max-w-full object-contain rounded-sm shadow-2xl"
+              style={{ WebkitTouchCallout: 'default' }}
+            />
+          </div>
+        </div>
+      )}
     </section>
   );
 }

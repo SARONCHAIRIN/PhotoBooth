@@ -5,6 +5,7 @@ import type { Translations } from '../../i18n/translations';
 import type { Member } from '../../types';
 import { MemberCardImage } from '../MemberImage';
 
+
 interface BiasScreenProps {
   selectedMember: Member | null;
   t: Translations;
