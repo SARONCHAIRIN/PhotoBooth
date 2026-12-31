@@ -1,0 +1,6 @@
+{
+  "name": "Bias Frame",
+  "description": "A browser-only K-pop fan four-cut photobooth with side-by-side pose strips, customizable backgrounds, and high-resolution PNG export.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
